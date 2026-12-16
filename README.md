@@ -13,17 +13,15 @@ Piccola app portatile per Windows 10/11: quando **clicchi con il mouse in un cam
 - **Non** scatta su campi password, testo di sola lettura, normali pagine web, barra delle applicazioni o desktop.
 - Se la dettatura sta già ascoltando non fa nulla; se il riquadro era rimasto aperto ma inattivo, la riavvia.
 - **Mette in muto i suoni di inizio e fine** della digitazione vocale (solo quelli, nel mixer volume di Windows).
-- Icona nell'area di notifica: **clic sinistro** = attiva/disattiva, **clic destro** → *Esci*.
+- Icona nell'area di notifica: **clic sinistro** = attiva/disattiva. **Clic destro**:
+  - *Avvia automaticamente all'accesso*: spunta per farla partire a ogni accesso a Windows, togli la spunta per non farla più partire.
+  - *Disattiva per sempre*: chiude l'app e la toglie dall'avvio automatico (chiede conferma).
+  - *Esci*: la chiude solo fino al prossimo accesso.
 - Eventi ed errori in `registro.txt`, nella cartella dell'app.
 
 ### Installazione (portatile)
 1. Scarica `DettaturaAutomatica.exe` e `microfono.ico` dalla pagina **Releases** (oppure compila, vedi sotto) e mettili nella stessa cartella.
-2. Avviala. Per farla partire all'accesso, crea un'attività pianificata dalla stessa cartella:
-   ```powershell
-   $exe = "$PWD\DettaturaAutomatica.exe"
-   Register-ScheduledTask -TaskName DettaturaAutomatica -Action (New-ScheduledTaskAction -Execute $exe) `
-     -Trigger (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME")
-   ```
+2. Avviala, poi tasto destro sull'icona → spunta *Avvia automaticamente all'accesso*.
 3. Consigliato: in Win + H → ingranaggio, disattiva *Avvio digitazione vocale* (non serve più) e attiva *Punteggiatura automatica*.
 
 ### Compilazione
@@ -40,11 +38,8 @@ La digitazione vocale usa sempre il **microfono predefinito** di Windows. Se col
 - Alcune app (es. Word) o editor web particolari potrebbero non essere riconosciuti come campi di testo.
 
 ### Disinstallazione
-Clic destro sull'icona → *Esci*, poi:
-```powershell
-Unregister-ScheduledTask -TaskName DettaturaAutomatica -Confirm:$false
-```
-ed elimina la cartella.
+Tasto destro sull'icona → *Disattiva per sempre*, poi elimina la cartella.
+Per riattivarla in futuro: avvia di nuovo `DettaturaAutomatica.exe` e spunta *Avvia automaticamente all'accesso*.
 
 ---
 
@@ -57,17 +52,15 @@ A small portable app for Windows 10/11: when you **click a text field with the m
 - Does **not** trigger on password fields, read-only text, regular web pages, the taskbar or the desktop.
 - Does nothing if voice typing is already listening; if the panel was left open but idle, it restarts dictation.
 - **Mutes the start and stop sounds** of voice typing (only those, in the Windows volume mixer).
-- Tray icon: **left click** = enable/disable, **right click** → *Esci* (Exit).
+- Tray icon: **left click** = enable/disable. **Right click** (menu labels are in Italian):
+  - *Avvia automaticamente all'accesso* (Start at sign-in): tick to start it at every Windows sign-in, untick to stop that.
+  - *Disattiva per sempre* (Disable for good): closes the app and removes it from startup (asks for confirmation).
+  - *Esci* (Exit): closes it only until the next sign-in.
 - Events and errors go to `registro.txt` in the app folder.
 
 ### Install (portable)
 1. Download `DettaturaAutomatica.exe` and `microfono.ico` from **Releases** (or build, see below) and put them in the same folder.
-2. Run it. To start it at sign-in, create a scheduled task from that folder:
-   ```powershell
-   $exe = "$PWD\DettaturaAutomatica.exe"
-   Register-ScheduledTask -TaskName DettaturaAutomatica -Action (New-ScheduledTaskAction -Execute $exe) `
-     -Trigger (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME")
-   ```
+2. Run it, then right click the tray icon → tick *Avvia automaticamente all'accesso* (Start at sign-in).
 3. Recommended: in Win + H → gear, turn off *Voice typing launcher* (no longer needed) and turn on *Auto punctuation*.
 
 ### Build
@@ -84,8 +77,5 @@ Voice typing always uses the Windows **default microphone**. When you plug in US
 - Some apps (e.g. Word) or unusual web editors may not be recognized as text fields.
 
 ### Uninstall
-Right click the tray icon → *Esci* (Exit), then:
-```powershell
-Unregister-ScheduledTask -TaskName DettaturaAutomatica -Confirm:$false
-```
-and delete the folder.
+Right click the tray icon → *Disattiva per sempre* (Disable for good), then delete the folder.
+To turn it back on later: run `DettaturaAutomatica.exe` again and tick *Avvia automaticamente all'accesso*.

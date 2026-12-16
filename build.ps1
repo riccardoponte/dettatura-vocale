@@ -8,6 +8,6 @@ $uia  = 'UIAutomationClient','UIAutomationTypes','WindowsBase' | ForEach-Object 
   "/r:" + (Get-ChildItem "$gac\$_" -Recurse -Filter "$_.dll" | Select-Object -First 1).FullName
 }
 
-& $csc /nologo /codepage:65001 /target:winexe "/win32icon:$here\microfono.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll @uia `
+& $csc /nologo /codepage:65001 /target:winexe "/win32icon:$here\microfono.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.CSharp.dll /r:System.Core.dll @uia `
       "/out:$here\DettaturaAutomatica.exe" "$here\DettaturaAutomatica.cs"
 Get-ChildItem "$here\*.exe" | Select-Object Name, Length

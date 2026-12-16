@@ -4,7 +4,8 @@
 //  * Non scatta su password, testo di sola lettura, pagine web normali, barra delle applicazioni.
 //  * Se la dettatura sta già ascoltando non fa nulla; se il riquadro era rimasto aperto ma inattivo, la riavvia.
 //  * Mette in muto i suoni di inizio/fine della digitazione vocale (solo quelli, nel mixer volume).
-//  * Icona nell'area di notifica: clic = attiva/disattiva, tasto destro = Esci.
+//  * Icona nell'area di notifica: clic = attiva/disattiva; tasto destro = avvio automatico all'accesso,
+//    "Disattiva per sempre" (non parte più all'accesso ed esce), Esci.
 //  * Eventi ed errori in registro.txt.
 using System;
 using System.Diagnostics;
@@ -51,7 +52,15 @@ class Servizio : ApplicationContext {
     var voceAttiva = new ToolStripMenuItem("Dettatura automatica al clic") { Checked = true, CheckOnClick = true };
     voceAttiva.CheckedChanged += (s, e) => { AutoClic.Attivo = voceAttiva.Checked; AggiornaTooltip(); };
     menu.Items.Add(voceAttiva);
+    var voceAvvio = new ToolStripMenuItem("Avvia automaticamente all'accesso");
+    voceAvvio.Click += (s, e) => {
+      if (!AvvioAutomatico.Imposta(!voceAvvio.Checked))
+        MessageBox.Show("Non sono riuscito a cambiare l'avvio automatico. Dettagli in registro.txt.", "Dettatura vocale");
+    };
+    menu.Items.Add(voceAvvio);
+    menu.Opening += (s, e) => voceAvvio.Checked = AvvioAutomatico.Attivo();
     menu.Items.Add(new ToolStripSeparator());
+    menu.Items.Add("Disattiva per sempre", null, (s, e) => DisattivaPerSempre());
     menu.Items.Add("Esci", null, (s, e) => Esci());
     tray = new NotifyIcon {
       Icon = File.Exists(ico) ? new Icon(ico, 32, 32) : SystemIcons.Application,
@@ -71,11 +80,77 @@ class Servizio : ApplicationContext {
     tray.Text = AutoClic.Attivo ? "Dettatura automatica al clic: ATTIVA" : "Dettatura automatica al clic: disattivata";
   }
 
+  void DisattivaPerSempre() {
+    var r = MessageBox.Show(
+      "La dettatura automatica verrà chiusa e non partirà più all'accesso a Windows.\n\n" +
+      "Per riattivarla, avvia di nuovo DettaturaAutomatica.exe e spunta \"Avvia automaticamente all'accesso\" nel menu dell'icona.\n\nContinuare?",
+      "Disattiva dettatura automatica", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+    if (r != DialogResult.Yes) return;
+    if (AvvioAutomatico.Attivo() && !AvvioAutomatico.Imposta(false)) {
+      MessageBox.Show("Non sono riuscito a disattivare l'avvio automatico. Dettagli in registro.txt.", "Dettatura vocale");
+      return;
+    }
+    Registro.Scrivi("Disattivata per sempre");
+    Esci();
+  }
+
   void Esci() {
     tray.Visible = false;
     AutoClic.Ferma();
     ExitThread();
   }
+}
+
+// ---------------- avvio automatico all'accesso (Utilità di pianificazione) ----------------
+static class AvvioAutomatico {
+  const string NOME = "DettaturaAutomatica";
+
+  static dynamic Cartella() {
+    dynamic ts = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
+    ts.Connect();
+    return ts.GetFolder("\\");
+  }
+
+  static dynamic Attivita() {
+    try { return Cartella().GetTask(NOME); } catch { return null; }
+  }
+
+  public static bool Attivo() {
+    try { dynamic t = Attivita(); return t != null && (bool)t.Enabled; } catch { return false; }
+  }
+
+  public static bool Imposta(bool attiva) {
+    try {
+      dynamic t = Attivita();
+      if (t == null) {
+        if (!attiva) return true;
+        Crea();
+      } else {
+        t.Enabled = attiva;
+      }
+      Registro.Scrivi("Avvio automatico " + (attiva ? "attivato" : "disattivato"));
+      return Attivo() == attiva;
+    } catch (Exception e) { Registro.Scrivi("Avvio automatico, errore: " + e.Message); return false; }
+  }
+
+  static void Crea() {
+    string utente = Environment.UserDomainName + "\\" + Environment.UserName;
+    string exe = Application.ExecutablePath, dir = Path.GetDirectoryName(exe);
+    string xml =
+      "<?xml version=\"1.0\" encoding=\"UTF-16\"?>" +
+      "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">" +
+      "<RegistrationInfo><Description>Dettatura vocale automatica al clic</Description></RegistrationInfo>" +
+      "<Triggers><LogonTrigger><Enabled>true</Enabled><UserId>" + Sicuro(utente) + "</UserId></LogonTrigger></Triggers>" +
+      "<Principals><Principal id=\"Author\"><UserId>" + Sicuro(utente) + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>" +
+      "<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>" +
+      "<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Enabled>true</Enabled></Settings>" +
+      "<Actions Context=\"Author\"><Exec><Command>" + Sicuro(exe) + "</Command><WorkingDirectory>" + Sicuro(dir) + "</WorkingDirectory></Exec></Actions>" +
+      "</Task>";
+    // 6 = crea o aggiorna, 3 = token interattivo
+    Cartella().RegisterTask(NOME, xml, 6, null, null, 3, null);
+  }
+
+  static string Sicuro(string s) { return System.Security.SecurityElement.Escape(s); }
 }
 
 // ---------------- dettatura automatica al clic in un campo di testo ----------------
