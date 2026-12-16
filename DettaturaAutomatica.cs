@@ -274,6 +274,7 @@ static class AutoClic {
     var pt = new System.Windows.Point(x, y);
     var cond = new OrCondition(
       new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
+      new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ComboBox),
       new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
     var finestre = new System.Collections.Generic.List<AutomationElement>();
     IntPtr h = Native.WindowFromPoint(new Native.PT { x = x, y = y });
@@ -316,6 +317,12 @@ static class AutoClic {
     bool haValue = el.TryGetCurrentPattern(ValuePattern.Pattern, out vp);
     bool scrivibile = haValue && !((ValuePattern)vp).Current.IsReadOnly;
     if (c.ControlType == ControlType.Edit) return !haValue || scrivibile;
+    // caselle di ricerca dei siti (Google, nuova scheda di Chrome...): "combobox" in cui si scrive.
+    // I menu a tendina (<select>) non hanno TextPattern e restano esclusi
+    if (c.ControlType == ControlType.ComboBox) {
+      object tpc;
+      return scrivibile && el.TryGetCurrentPattern(TextPattern.Pattern, out tpc);
+    }
     if (c.ControlType == ControlType.Document || c.ControlType == ControlType.Custom || c.ControlType == ControlType.Group) {
       if (scrivibile) return true;
       // es. Word: documento senza ValuePattern ma con TextPattern (le pagine web hanno ValuePattern di sola lettura)

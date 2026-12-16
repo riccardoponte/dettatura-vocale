@@ -9,7 +9,7 @@
 Piccola app portatile per Windows 10/11: quando **clicchi con il mouse in un campo di testo**, avvia da sola la **digitazione vocale di Windows** (Win + H), con il suo riquadro normale. Niente finestre, niente pulsanti: resta in background.
 
 ### Cosa fa
-- Avvia la dettatura a ogni clic in un campo di testo modificabile (riconosciuto tramite UI Automation), anche in app basate su motore web come **WhatsApp** e in documenti **Word**.
+- Avvia la dettatura a ogni clic in un campo di testo modificabile (riconosciuto tramite UI Automation), anche in app basate su motore web come **WhatsApp**, in documenti **Word** e nelle caselle di ricerca dei siti (es. la casella grande di **Google** in Chrome).
 - **Non** scatta su campi password, testo di sola lettura, normali pagine web, barra delle applicazioni o desktop.
 - Se la dettatura sta già ascoltando non fa nulla; se il riquadro era rimasto aperto ma inattivo, la riavvia.
 - **Quando smetti di parlare**, dopo 2 secondi il riquadro di Windows sparisce (resta invisibile e attraversabile dai clic); ricompare appena la dettatura riparte.
@@ -50,7 +50,7 @@ Per riattivarla in futuro: avvia di nuovo `DettaturaAutomatica.exe` e spunta *Av
 A small portable app for Windows 10/11: when you **click a text field with the mouse**, it starts **Windows voice typing** (Win + H) on its own, with its normal panel. No windows, no buttons: it stays in the background.
 
 ### What it does
-- Starts dictation on every click in an editable text field (detected through UI Automation), including web-based apps like **WhatsApp** and **Word** documents.
+- Starts dictation on every click in an editable text field (detected through UI Automation), including web-based apps like **WhatsApp**, **Word** documents and website search boxes (e.g. the big **Google** search box in Chrome).
 - Does **not** trigger on password fields, read-only text, regular web pages, the taskbar or the desktop.
 - Does nothing if voice typing is already listening; if the panel was left open but idle, it restarts dictation.
 - **When you stop speaking**, after 2 seconds the Windows panel disappears (it stays invisible and click-through); it comes back as soon as dictation restarts.
