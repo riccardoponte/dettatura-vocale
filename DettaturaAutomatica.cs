@@ -3,6 +3,8 @@
 // avvia la digitazione vocale di Windows (Win+H), con il suo riquadro normale.
 //  * Non scatta su password, testo di sola lettura, pagine web normali, barra delle applicazioni.
 //  * Se la dettatura sta già ascoltando non fa nulla; se il riquadro era rimasto aperto ma inattivo, la riavvia.
+//  * Quando smetti di parlare e la dettatura si ferma, dopo 2 secondi nasconde il riquadro di Windows
+//    (invisibile e attraversabile dai clic); lo rimostra appena la dettatura riparte.
 //  * Mette in muto i suoni di inizio/fine della digitazione vocale (solo quelli, nel mixer volume).
 //  * Icona nell'area di notifica: clic (sinistro o destro) = menu con dettatura automatica sì/no,
 //    avvio automatico all'accesso sì/no, Esci.
@@ -21,11 +23,13 @@ static class Program {
   static void Main() {
     bool nuovo; var mtx = new Mutex(true, "DettaturaAutomatica_unica", out nuovo);
     if (!nuovo) return;
+    Native.SetProcessDPIAware();
     Application.EnableVisualStyles();
     Application.ThreadException += (s, e) => Registro.Scrivi("Errore: " + e.Exception);
     AppDomain.CurrentDomain.UnhandledException += (s, e) => Registro.Scrivi("Errore fatale: " + e.ExceptionObject);
     Registro.Scrivi("Avvio");
     Application.Run(new Servizio());
+    Riquadro.Mostra();
     Registro.Scrivi("Uscita");
     GC.KeepAlive(mtx);
   }
@@ -44,7 +48,9 @@ static class Registro {
 // Nessuna finestra: solo l'icona nell'area di notifica.
 class Servizio : ApplicationContext {
   readonly NotifyIcon tray;
-  readonly System.Windows.Forms.Timer timerSuoni;
+  readonly System.Windows.Forms.Timer timerSuoni, timerChiusura;
+  bool eraInAscolto = false;
+  DateTime fermaDal = DateTime.MaxValue;
 
   public Servizio() {
     string ico = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "microfono.ico");
@@ -75,7 +81,27 @@ class Servizio : ApplicationContext {
     timerSuoni.Tick += (s, e) => Audio.SilenziaSuoniDettatura();
     timerSuoni.Start();
 
+    // quando la dettatura smette di ascoltare, dopo 2 secondi chiude il riquadro
+    timerChiusura = new System.Windows.Forms.Timer { Interval = 300 };
+    timerChiusura.Tick += (s, e) => ControllaChiusura();
+    timerChiusura.Start();
+
     AutoClic.Avvia();
+  }
+
+  void ControllaChiusura() {
+    bool ora = Audio.DettaturaInAscolto();
+    if (ora) {
+      fermaDal = DateTime.MaxValue;
+      if (Riquadro.Nascosto) { Riquadro.Mostra(); Registro.Scrivi("Dettatura in ascolto: riquadro di nuovo visibile"); }
+    } else if (eraInAscolto) {
+      fermaDal = DateTime.Now;
+    }
+    eraInAscolto = ora;
+    if (!ora && fermaDal != DateTime.MaxValue && (DateTime.Now - fermaDal).TotalSeconds >= 2) {
+      fermaDal = DateTime.MaxValue;
+      if (Riquadro.Visibile()) { Riquadro.Nascondi(); Registro.Scrivi("Dettatura ferma: riquadro nascosto"); }
+    }
   }
 
   void AggiornaTooltip() {
@@ -141,6 +167,45 @@ static class AvvioAutomatico {
   static string Sicuro(string s) { return System.Security.SecurityElement.Escape(s); }
 }
 
+// ---------------- riquadro della digitazione vocale di Windows ----------------
+// Finestra ApplicationFrameWindow che contiene una CoreWindow di TextInputHost.
+// Esiste sempre; "cloaked" = 0 quando è mostrata sullo schermo.
+static class Riquadro {
+  const int GWL_EXSTYLE = -20, WS_EX_LAYERED = 0x80000, WS_EX_TRANSPARENT = 0x20;
+  static IntPtr nascosto = IntPtr.Zero;
+  public static bool Nascosto { get { return nascosto != IntPtr.Zero; } }
+
+  static IntPtr Trova() {
+    var p = Process.GetProcessesByName("TextInputHost"); if (p.Length == 0) return IntPtr.Zero;
+    uint tih = (uint)p[0].Id; IntPtr h = IntPtr.Zero;
+    while ((h = Native.FindWindowEx(IntPtr.Zero, h, "ApplicationFrameWindow", null)) != IntPtr.Zero) {
+      IntPtr core = Native.FindWindowEx(h, IntPtr.Zero, "Windows.UI.Core.CoreWindow", null); if (core == IntPtr.Zero) continue;
+      uint cp; Native.GetWindowThreadProcessId(core, out cp); if (cp == tih) return h;
+    }
+    return IntPtr.Zero;
+  }
+
+  public static bool Visibile() {
+    IntPtr h = Trova(); if (h == IntPtr.Zero) return false;
+    int cl; Native.DwmGetWindowAttribute(h, 14, out cl, 4);
+    return cl == 0;
+  }
+
+  public static void Nascondi() {
+    IntPtr h = Trova(); if (h == IntPtr.Zero) return;
+    Native.SetWindowLong(h, GWL_EXSTYLE, Native.GetWindowLong(h, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TRANSPARENT);
+    Native.SetLayeredWindowAttributes(h, 0, 0, 2);
+    nascosto = h;
+  }
+
+  public static void Mostra() {
+    if (nascosto == IntPtr.Zero) return;
+    Native.SetLayeredWindowAttributes(nascosto, 0, 255, 2);
+    Native.SetWindowLong(nascosto, GWL_EXSTYLE, Native.GetWindowLong(nascosto, GWL_EXSTYLE) & ~(WS_EX_LAYERED | WS_EX_TRANSPARENT));
+    nascosto = IntPtr.Zero;
+  }
+}
+
 // ---------------- dettatura automatica al clic in un campo di testo ----------------
 static class AutoClic {
   public static volatile bool Attivo = true;
@@ -148,29 +213,100 @@ static class AutoClic {
   static readonly Native.HookProc proc = Cb;
   static DateTime ultimoAvvio = DateTime.MinValue;
   static int inCorso = 0;
+  public static bool Occupato { get { return inCorso != 0; } }
 
   public static void Avvia() { hook = Native.SetWindowsHookEx(14, proc, Native.GetModuleHandle(null), 0); }
   public static void Ferma() { if (hook != IntPtr.Zero) Native.UnhookWindowsHookEx(hook); }
 
   static IntPtr Cb(int code, IntPtr w, IntPtr l) {
     // WM_LBUTTONUP: il controllo avviene fuori dall'hook, che deve rispondere subito
-    if (code >= 0 && (int)w == 0x0202 && Attivo && Interlocked.CompareExchange(ref inCorso, 1, 0) == 0)
-      ThreadPool.QueueUserWorkItem(_ => { try { Thread.Sleep(250); Controlla(); } catch { } finally { inCorso = 0; } });
+    if (code >= 0 && (int)w == 0x0202 && Attivo && Interlocked.CompareExchange(ref inCorso, 1, 0) == 0) {
+      int x = Marshal.ReadInt32(l, 0), y = Marshal.ReadInt32(l, 4);
+      ThreadPool.QueueUserWorkItem(_ => { try { Thread.Sleep(250); Controlla(x, y); } catch (Exception e) { Registro.Scrivi("Errore clic: " + e.Message); } finally { inCorso = 0; } });
+    }
     return Native.CallNextHookEx(hook, code, w, l);
   }
 
-  static void Controlla() {
-    if (Native.ÈShell(Native.GetForegroundWindow())) return;
-    AutomationElement el = AutomationElement.FocusedElement;
-    if (el == null || !CampoDiTesto(el)) return;
-    if ((DateTime.Now - ultimoAvvio).TotalSeconds < 1.5) return;
-    if (Audio.DettaturaInAscolto()) return;   // sta già ascoltando
+  static void Controlla(int x, int y) {
+    IntPtr fg = Native.GetForegroundWindow();
+    string app = Native.NomeProcesso(fg);
+    if (Native.ÈShell(fg)) { Registro.Scrivi("Clic [" + app + "]: finestra di sistema, ignorato"); return; }
+    AutomationElement el = null;
+    // le app basate su motore web (WhatsApp, Chrome...) aggiornano il focus con un po' di ritardo
+    for (int i = 0; i < 4; i++) {
+      try { el = AutomationElement.FocusedElement; } catch { el = null; }
+      if (el != null && CampoDiTesto(el)) break;
+      Thread.Sleep(150);
+    }
+    // alcune app (WhatsApp, Word...) indicano come "selezionata" la finestra esterna:
+    // allora guardo l'elemento esattamente sotto il mouse
+    if (el == null || !CampoDiTesto(el)) {
+      try {
+        var sotto = AutomationElement.FromPoint(new System.Windows.Point(x, y));
+        if (sotto != null && CampoDiTesto(sotto)) el = sotto;
+        else { var trovato = CercaCampoNelPunto(x, y); if (trovato != null) el = trovato; }
+      } catch { }
+    }
+    if (el == null) { Registro.Scrivi("Clic [" + app + "]: nessun elemento con focus"); return; }
+    string tipo = "?"; try { tipo = el.Current.ControlType.ProgrammaticName.Replace("ControlType.", ""); } catch { }
+    if (!CampoDiTesto(el)) { Registro.Scrivi("Clic [" + app + "]: non è un campo di testo (" + tipo + ")"); return; }
+    if ((DateTime.Now - ultimoAvvio).TotalSeconds < 1.5) { Registro.Scrivi("Clic [" + app + "]: troppo ravvicinato, ignorato"); return; }
+    if (Audio.DettaturaInAscolto()) { Registro.Scrivi("Clic [" + app + "]: dettatura già in ascolto"); return; }
     ultimoAvvio = DateTime.Now;
+    // Win+H apre la dettatura, oppure la fa ripartire se il riquadro era aperto (o nascosto) ma fermo
+    Registro.Scrivi("Clic [" + app + "] in campo di testo (" + tipo + "): Win+H");
+    Riquadro.Mostra();
     Native.InviaWinH();
-    // se il riquadro era rimasto aperto ma inattivo, Win+H lo ha chiuso: lo riapro
-    for (int i = 0; i < 12 && !Audio.DettaturaInAscolto(); i++) Thread.Sleep(100);
-    if (!Audio.DettaturaInAscolto()) Native.InviaWinH();
+    Registro.Scrivi(AttendiAscolto(3000) ? "  -> in ascolto" : "  -> non è partita entro 3 s");
     ultimoAvvio = DateTime.Now;
+  }
+
+  // motori web (WhatsApp, Teams...): cerco il campo di testo che contiene il punto del clic,
+  // partendo dalla finestra esatta sotto il mouse e risalendo di qualche livello
+  static AutomationElement CercaCampoNelPunto(int x, int y) {
+    string nome = null;
+    try { nome = AutomationElement.FromHandle(Native.GetForegroundWindow()).Current.Name; } catch { }
+    return CercaCampoNelPunto(x, y, nome);
+  }
+  internal static AutomationElement ProvaCerca(int x, int y, string nome) { return CercaCampoNelPunto(x, y, nome); }
+
+  static AutomationElement CercaCampoNelPunto(int x, int y, string nome) {
+    var pt = new System.Windows.Point(x, y);
+    var cond = new OrCondition(
+      new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
+      new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
+    var finestre = new System.Collections.Generic.List<AutomationElement>();
+    IntPtr h = Native.WindowFromPoint(new Native.PT { x = x, y = y });
+    for (int livello = 0; livello < 4 && h != IntPtr.Zero; livello++, h = Native.GetParent(h)) {
+      try { finestre.Add(AutomationElement.FromHandle(h)); } catch { }
+    }
+    // app che ospitano un motore web in una finestra separata con lo stesso nome (es. WhatsApp)
+    try {
+      if (!string.IsNullOrEmpty(nome))
+        foreach (AutomationElement w in AutomationElement.RootElement.FindAll(TreeScope.Children,
+                   new PropertyCondition(AutomationElement.NameProperty, nome)))
+          try { if (w.Current.BoundingRectangle.Contains(pt)) finestre.Add(w); } catch { }
+    } catch { }
+
+    foreach (var w in finestre) {
+      AutomationElement migliore = null; double area = double.MaxValue;
+      try {
+        foreach (AutomationElement e in w.FindAll(TreeScope.Subtree, cond)) {
+          try {
+            var r = e.Current.BoundingRectangle;
+            if (!r.Contains(pt) || !CampoDiTesto(e)) continue;
+            if (r.Width * r.Height < area) { area = r.Width * r.Height; migliore = e; }
+          } catch { }
+        }
+      } catch { }
+      if (migliore != null) return migliore;
+    }
+    return null;
+  }
+
+  static bool AttendiAscolto(int ms) {
+    for (int t = 0; t < ms; t += 150) { if (Audio.DettaturaInAscolto()) return true; Thread.Sleep(150); }
+    return Audio.DettaturaInAscolto();
   }
 
   static bool CampoDiTesto(AutomationElement el) {
@@ -180,7 +316,12 @@ static class AutoClic {
     bool haValue = el.TryGetCurrentPattern(ValuePattern.Pattern, out vp);
     bool scrivibile = haValue && !((ValuePattern)vp).Current.IsReadOnly;
     if (c.ControlType == ControlType.Edit) return !haValue || scrivibile;
-    if (c.ControlType == ControlType.Document || c.ControlType == ControlType.Custom || c.ControlType == ControlType.Group) return scrivibile;
+    if (c.ControlType == ControlType.Document || c.ControlType == ControlType.Custom || c.ControlType == ControlType.Group) {
+      if (scrivibile) return true;
+      // es. Word: documento senza ValuePattern ma con TextPattern (le pagine web hanno ValuePattern di sola lettura)
+      object tp;
+      return !haValue && c.ControlType == ControlType.Document && el.TryGetCurrentPattern(TextPattern.Pattern, out tp);
+    }
     return false;
   }
 }
@@ -223,6 +364,36 @@ static class Native {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder sb, int n);
+
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
+  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
+  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int i, int v);
+  [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
+  // diagnostica: finestra del riquadro della dettatura e suo stato "cloaked" (0 = mostrata)
+  public static string StatoRiquadro() {
+    try {
+      var p = Process.GetProcessesByName("TextInputHost"); if (p.Length == 0) return "TextInputHost assente";
+      uint tih = (uint)p[0].Id; IntPtr h = IntPtr.Zero;
+      while ((h = FindWindowEx(IntPtr.Zero, h, "ApplicationFrameWindow", null)) != IntPtr.Zero) {
+        IntPtr core = FindWindowEx(h, IntPtr.Zero, "Windows.UI.Core.CoreWindow", null); if (core == IntPtr.Zero) continue;
+        uint cp; GetWindowThreadProcessId(core, out cp); if (cp != tih) continue;
+        int cl; DwmGetWindowAttribute(h, 14, out cl, 4);
+        return "cloaked=" + cl;
+      }
+      return "nessuna finestra";
+    } catch (Exception e) { return "errore " + e.Message; }
+  }
+
+  public static string NomeProcesso(IntPtr h) {
+    try { uint pid; GetWindowThreadProcessId(h, out pid); return Process.GetProcessById((int)pid).ProcessName; } catch { return "?"; }
+  }
+
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [StructLayout(LayoutKind.Sequential)] public struct PT { public int x, y; }
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(PT p);
+  [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
 
   public static bool ÈShell(IntPtr h) {
     var sb = new System.Text.StringBuilder(256); GetClassName(h, sb, 256); string c = sb.ToString();

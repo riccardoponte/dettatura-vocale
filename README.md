@@ -9,9 +9,10 @@
 Piccola app portatile per Windows 10/11: quando **clicchi con il mouse in un campo di testo**, avvia da sola la **digitazione vocale di Windows** (Win + H), con il suo riquadro normale. Niente finestre, niente pulsanti: resta in background.
 
 ### Cosa fa
-- Avvia la dettatura a ogni clic in un campo di testo modificabile (riconosciuto tramite UI Automation).
+- Avvia la dettatura a ogni clic in un campo di testo modificabile (riconosciuto tramite UI Automation), anche in app basate su motore web come **WhatsApp** e in documenti **Word**.
 - **Non** scatta su campi password, testo di sola lettura, normali pagine web, barra delle applicazioni o desktop.
 - Se la dettatura sta già ascoltando non fa nulla; se il riquadro era rimasto aperto ma inattivo, la riavvia.
+- **Quando smetti di parlare**, dopo 2 secondi il riquadro di Windows sparisce (resta invisibile e attraversabile dai clic); ricompare appena la dettatura riparte.
 - **Mette in muto i suoni di inizio e fine** della digitazione vocale (solo quelli, nel mixer volume di Windows).
 - Icona nell'area di notifica: un **clic** (sinistro o destro) apre il menu:
   - *Dettatura automatica al clic*: accende/spegne la funzione.
@@ -35,7 +36,8 @@ La digitazione vocale usa sempre il **microfono predefinito** di Windows. Se col
 
 ### Limiti noti
 - Funziona con il clic del mouse, non con la tastiera (Tab) né con il touch.
-- Alcune app (es. Word) o editor web particolari potrebbero non essere riconosciuti come campi di testo.
+- Alcuni editor web particolari potrebbero non essere riconosciuti come campi di testo: in `registro.txt` trovi cosa ha rilevato l'app a ogni clic.
+- Per nascondere il riquadro l'app agisce su una finestra interna di Windows: un aggiornamento di Windows potrebbe cambiarla (in quel caso il riquadro torna solo visibile).
 
 ### Disinstallazione
 Clic sull'icona → togli la spunta a *Avvia automaticamente all'accesso* → *Esci*, poi elimina la cartella.
@@ -48,9 +50,10 @@ Per riattivarla in futuro: avvia di nuovo `DettaturaAutomatica.exe` e spunta *Av
 A small portable app for Windows 10/11: when you **click a text field with the mouse**, it starts **Windows voice typing** (Win + H) on its own, with its normal panel. No windows, no buttons: it stays in the background.
 
 ### What it does
-- Starts dictation on every click in an editable text field (detected through UI Automation).
+- Starts dictation on every click in an editable text field (detected through UI Automation), including web-based apps like **WhatsApp** and **Word** documents.
 - Does **not** trigger on password fields, read-only text, regular web pages, the taskbar or the desktop.
 - Does nothing if voice typing is already listening; if the panel was left open but idle, it restarts dictation.
+- **When you stop speaking**, after 2 seconds the Windows panel disappears (it stays invisible and click-through); it comes back as soon as dictation restarts.
 - **Mutes the start and stop sounds** of voice typing (only those, in the Windows volume mixer).
 - Tray icon: a **click** (left or right) opens the menu (labels are in Italian):
   - *Dettatura automatica al clic* (Auto dictation on click): turns the feature on/off.
@@ -74,7 +77,8 @@ Voice typing always uses the Windows **default microphone**. When you plug in US
 
 ### Known limitations
 - Works with mouse clicks, not with the keyboard (Tab) or touch.
-- Some apps (e.g. Word) or unusual web editors may not be recognized as text fields.
+- Some unusual web editors may not be recognized as text fields: `registro.txt` shows what the app detected on each click.
+- To hide the panel the app acts on an internal Windows window: a Windows update could change it (in that case the panel just stays visible).
 
 ### Uninstall
 Click the tray icon → untick *Avvia automaticamente all'accesso* (Start at sign-in) → *Esci* (Exit), then delete the folder.
