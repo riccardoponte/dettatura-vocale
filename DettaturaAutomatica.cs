@@ -5,6 +5,8 @@
 //  * Dettatura automatica: clic del mouse in un campo di testo = la dettatura parte da sola.
 //  * Silenzia i suoni di inizio/fine della digitazione vocale (solo quelli, nel mixer volume).
 //  * Icona nell'area di notifica: attiva/disattiva la dettatura automatica, esci.
+//  * Nasconde il riquadro della digitazione vocale di Windows (invisibile e trasparente ai clic).
+//  * Eventi ed errori in registro.txt.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -46,9 +48,9 @@ class FinestraBarra : Form {
 
   readonly NotifyIcon tray;
   readonly ToolStripMenuItem voceAuto;
-  readonly System.Windows.Forms.Timer timerAnim, timerStato, timerFocus;
+  readonly System.Windows.Forms.Timer timerAnim, timerStato, timerFocus, timerRiquadro;
+  readonly ToolStripMenuItem voceNascondi;
   IntPtr ultimaFinestra = IntPtr.Zero, hIconCorrente = IntPtr.Zero;
-  bool esciRichiesto = false;
   bool inAscolto = false;
   float livello = 0, fase = 0;
   Native.IAudioMeterInformation meter;
@@ -72,9 +74,12 @@ class FinestraBarra : Form {
     voceAuto = new ToolStripMenuItem("Dettatura automatica al clic") { Checked = true, CheckOnClick = true };
     voceAuto.CheckedChanged += (s, e) => { AutoClic.Attivo = voceAuto.Checked; AggiornaTooltip(); };
     menu.Items.Add(voceAuto);
+    voceNascondi = new ToolStripMenuItem("Nascondi riquadro di Windows") { Checked = true, CheckOnClick = true };
+    voceNascondi.CheckedChanged += (s, e) => { if (!voceNascondi.Checked) Riquadro.MostraTutti(); };
+    menu.Items.Add(voceNascondi);
     menu.Items.Add("Avvia / ferma dettatura", null, (s, e) => Commuta());
     menu.Items.Add(new ToolStripSeparator());
-    menu.Items.Add("Esci", null, (s, e) => { esciRichiesto = true; Close(); });
+    menu.Items.Add("Esci", null, (s, e) => Close());
     tray = new NotifyIcon { Icon = iconaBase, ContextMenuStrip = menu, Visible = true };
     tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) voceAuto.Checked = !voceAuto.Checked; };
     AggiornaTooltip();
@@ -98,6 +103,11 @@ class FinestraBarra : Form {
       if (giri++ % 3 == 0) Audio.SilenziaSuoniDettatura();
     };
     timerStato.Start();
+
+    // nasconde il riquadro della dettatura appena Windows lo crea
+    timerRiquadro = new System.Windows.Forms.Timer { Interval = 100 };
+    timerRiquadro.Tick += (s, e) => { if (voceNascondi.Checked) Riquadro.Nascondi(); };
+    timerRiquadro.Start();
 
     // animazione icona
     timerAnim = new System.Windows.Forms.Timer { Interval = 80 };
@@ -126,11 +136,15 @@ class FinestraBarra : Form {
   }
 
   void Commuta() {
-    if (!inAscolto && ultimaFinestra != IntPtr.Zero) {
-      Native.SetForegroundWindow(ultimaFinestra);
-      Thread.Sleep(200);
-    }
-    Native.InviaWinH();
+    if (Audio.DettaturaInAscolto()) { Native.InviaWinH(); return; }   // sta ascoltando: ferma
+    IntPtr dest = ultimaFinestra;
+    ThreadPool.QueueUserWorkItem(_ => {
+      if (dest != IntPtr.Zero) { Native.SetForegroundWindow(dest); Thread.Sleep(200); }
+      Native.InviaWinH();
+      // pannello rimasto aperto ma inattivo: il primo Win+H lo chiude, il secondo lo riavvia
+      for (int i = 0; i < 12 && !Audio.DettaturaInAscolto(); i++) Thread.Sleep(100);
+      if (!Audio.DettaturaInAscolto()) Native.InviaWinH();
+    });
   }
 
   void Anima() {
@@ -171,15 +185,56 @@ class FinestraBarra : Form {
   }
 
   protected override void OnFormClosing(FormClosingEventArgs e) {
-    // "Chiudi finestra" dalla barra o Alt+F4 non chiudono l'app: si esce solo da "Esci"
-    if (!esciRichiesto && e.CloseReason == CloseReason.UserClosing) {
-      Registro.Scrivi("Chiusura ignorata (" + e.CloseReason + ")");
-      e.Cancel = true; WindowState = FormWindowState.Minimized; return;
-    }
     Registro.Scrivi("Chiusura: " + e.CloseReason);
+    Riquadro.MostraTutti();
     tray.Visible = false;
     AutoClic.Ferma();
     base.OnFormClosing(e);
+  }
+}
+
+// ---------------- riquadro della digitazione vocale di Windows ----------------
+// È una finestra ApplicationFrameWindow (di Esplora risorse) che contiene una CoreWindow di TextInputHost.
+// La rendiamo completamente trasparente e "attraversabile" dai clic: la dettatura continua a funzionare.
+static class Riquadro {
+  const int GWL_EXSTYLE = -20, WS_EX_LAYERED = 0x80000, WS_EX_TRANSPARENT = 0x20;
+  static readonly System.Collections.Generic.HashSet<IntPtr> nascosti = new System.Collections.Generic.HashSet<IntPtr>();
+  static uint pidTih; static DateTime pidLetto = DateTime.MinValue;
+
+  static uint PidTextInputHost() {
+    if ((DateTime.Now - pidLetto).TotalSeconds > 5) {
+      pidLetto = DateTime.Now; pidTih = 0;
+      var p = Process.GetProcessesByName("TextInputHost");
+      if (p.Length > 0) pidTih = (uint)p[0].Id;
+    }
+    return pidTih;
+  }
+
+  public static void Nascondi() {
+    uint tih = PidTextInputHost(); if (tih == 0) return;
+    Native.EnumWindows((h, l) => {
+      if (!Native.IsWindowVisible(h) || Native.Classe(h) != "ApplicationFrameWindow") return true;
+      IntPtr core = Native.FindWindowEx(h, IntPtr.Zero, "Windows.UI.Core.CoreWindow", null);
+      if (core == IntPtr.Zero) return true;
+      uint pid; Native.GetWindowThreadProcessId(core, out pid);
+      if (pid != tih) return true;
+      int ex = Native.GetWindowLong(h, GWL_EXSTYLE);
+      if ((ex & WS_EX_LAYERED) == 0 || (ex & WS_EX_TRANSPARENT) == 0 || !nascosti.Contains(h)) {
+        Native.SetWindowLong(h, GWL_EXSTYLE, ex | WS_EX_LAYERED | WS_EX_TRANSPARENT);
+        Native.SetLayeredWindowAttributes(h, 0, 0, 2);
+        if (nascosti.Add(h)) Registro.Scrivi("Riquadro dettatura nascosto");
+      }
+      return true;
+    }, IntPtr.Zero);
+  }
+
+  public static void MostraTutti() {
+    foreach (var h in nascosti) {
+      int ex = Native.GetWindowLong(h, GWL_EXSTYLE);
+      Native.SetLayeredWindowAttributes(h, 0, 255, 2);
+      Native.SetWindowLong(h, GWL_EXSTYLE, ex & ~(WS_EX_LAYERED | WS_EX_TRANSPARENT));
+    }
+    nascosti.Clear();
   }
 }
 
@@ -188,7 +243,6 @@ static class AutoClic {
   public static volatile bool Attivo = true;
   static IntPtr hook, finestraApp;
   static readonly Native.HookProc proc = Cb;
-  static AutomationElement ultimoCampo;
   static DateTime ultimoAvvio = DateTime.MinValue;
   static int inCorso = 0;
 
@@ -203,15 +257,19 @@ static class AutoClic {
 
   static void Controlla() {
     IntPtr fg = Native.GetForegroundWindow();
-    if (fg == finestraApp || Native.ÈShell(fg)) return;
+    if (fg == finestraApp || Native.ÈShell(fg)) { Registro.Scrivi("Clic: finestra di sistema, ignorato"); return; }
     AutomationElement el = AutomationElement.FocusedElement;
-    if (el == null || !CampoDiTesto(el)) return;
-    bool stesso = ultimoCampo != null && Automation.Compare(el, ultimoCampo);
-    if (stesso && (DateTime.Now - ultimoAvvio).TotalSeconds < 15) return;
-    if ((DateTime.Now - ultimoAvvio).TotalSeconds < 2) return;
-    if (Audio.DettaturaInAscolto()) return;
-    ultimoCampo = el; ultimoAvvio = DateTime.Now;
+    if (el == null) { Registro.Scrivi("Clic: nessun elemento con focus"); return; }
+    if (!CampoDiTesto(el)) { Registro.Scrivi("Clic: non è un campo di testo (" + el.Current.ControlType.ProgrammaticName + ")"); return; }
+    if ((DateTime.Now - ultimoAvvio).TotalSeconds < 1.5) { Registro.Scrivi("Clic: ignorato, troppo ravvicinato"); return; }
+    if (Audio.DettaturaInAscolto()) { Registro.Scrivi("Clic: dettatura già in ascolto"); return; }
+    Registro.Scrivi("Clic in campo di testo: avvio dettatura");
+    ultimoAvvio = DateTime.Now;
     Native.InviaWinH();
+    // se il pannello era rimasto aperto (ma non in ascolto), Win+H lo ha chiuso: lo riapro
+    for (int i = 0; i < 12 && !Audio.DettaturaInAscolto(); i++) Thread.Sleep(100);
+    if (!Audio.DettaturaInAscolto()) { Registro.Scrivi("Riavvio dettatura (secondo Win+H)"); Native.InviaWinH(); }
+    ultimoAvvio = DateTime.Now;
   }
 
   static bool CampoDiTesto(AutomationElement el) {
@@ -276,6 +334,16 @@ static class Native {
   [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder sb, int n);
+
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int i, int v);
+  [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
+  public static string Classe(IntPtr h) { var sb = new System.Text.StringBuilder(256); GetClassName(h, sb, 256); return sb.ToString(); }
 
   public static bool ÈShell(IntPtr h) {
     var sb = new System.Text.StringBuilder(256); GetClassName(h, sb, 256); string c = sb.ToString();

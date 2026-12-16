@@ -10,16 +10,18 @@ Due piccole app portatili per Windows 10/11 che rendono più comoda la **digitaz
 
 | App | Cosa fa |
 |---|---|
-| **DettaturaAutomatica.exe** (principale) | Pulsante **"Dettatura vocale" sulla barra delle applicazioni**, accanto alle altre app: clic = avvia/ferma la dettatura nel campo dove stavi scrivendo. **Mentre la dettatura ascolta, l'icona mostra onde animate che seguono la voce.** Avvia la dettatura anche da sola quando **clicchi con il mouse in un campo di testo**. **Silenzia i suoni di inizio e fine** della digitazione vocale. |
+| **DettaturaAutomatica.exe** (principale) | Pulsante **"Dettatura vocale" sulla barra delle applicazioni**, accanto alle altre app: clic = avvia/ferma la dettatura nel campo dove stavi scrivendo. **Mentre la dettatura ascolta, l'icona mostra onde animate che seguono la voce.** Avvia la dettatura anche da sola quando **clicchi con il mouse in un campo di testo**. **Silenzia i suoni di inizio e fine** e **nasconde il riquadro** della digitazione vocale di Windows. |
 | **DettaturaWinH.exe** (facoltativa) | Lanciatore semplice: riporta il focus nella finestra su cui stavi lavorando e apre la digitazione vocale (come premere Win + H). |
 
 ### Come si comporta DettaturaAutomatica
 - Pulsante sulla barra: icona microfono blu a riposo, cerchio rosa con onde animate mentre la dettatura ascolta.
 - I suoni di inizio/fine vengono disattivati mettendo in muto solo la digitazione vocale nel mixer volume di Windows (gli altri suoni non cambiano).
+- Il riquadro della digitazione vocale viene reso invisibile e trasparente ai clic appena compare: la dettatura continua a funzionare, ma sullo schermo non c'è nessun box. Per riaverlo (es. per le impostazioni): togli la spunta a *Nascondi riquadro di Windows* nel menu dell'icona.
 - Scatta solo su campi di testo modificabili (riconosciuti tramite UI Automation).
 - **Non** scatta su campi password, testo di sola lettura, normali pagine web, barra delle applicazioni o desktop.
-- Non scatta se la dettatura sta già ascoltando, né se riclicchi nello stesso campo entro 15 secondi.
-- Icona nell'area di notifica: **clic sinistro** = attiva/disattiva, **clic destro** = "Avvia dettatura ora" / "Esci".
+- Ogni clic in un campo di testo riavvia la dettatura, se in quel momento non sta già ascoltando.
+- Icona nell'area di notifica: **clic sinistro** = attiva/disattiva, **clic destro** = "Nascondi riquadro di Windows" / "Avvia / ferma dettatura" / "Esci".
+- Eventi ed errori vengono scritti in `registro.txt` nella cartella dell'app.
 - Un'unica istanza alla volta.
 
 ### Installazione (portatile)
@@ -45,7 +47,6 @@ La digitazione vocale usa sempre il **microfono predefinito** di Windows. Se col
 ### Limiti noti
 - Funziona con il clic del mouse, non con la tastiera (Tab) né con il touch.
 - Alcune app (es. Word) o editor web particolari potrebbero non essere riconosciuti come campi di testo.
-- Se il pannello di dettatura è aperto ma non sta più ascoltando, un clic in un altro campo potrebbe chiuderlo invece di riavviarlo.
 
 ### Disinstallazione
 Clic destro sull'icona → *Esci*, poi:
@@ -62,16 +63,18 @@ Two small portable apps for Windows 10/11 that make **Windows voice typing** (Wi
 
 | App | What it does |
 |---|---|
-| **DettaturaAutomatica.exe** (main) | A **"Dettatura vocale" button on the taskbar**, next to your other apps: click = start/stop dictation in the field you were typing in. **While voice typing is listening, the icon shows animated waves that follow your voice.** It also starts dictation on its own when you **click a text field with the mouse**. It **mutes the start and stop sounds** of voice typing. |
+| **DettaturaAutomatica.exe** (main) | A **"Dettatura vocale" button on the taskbar**, next to your other apps: click = start/stop dictation in the field you were typing in. **While voice typing is listening, the icon shows animated waves that follow your voice.** It also starts dictation on its own when you **click a text field with the mouse**. It **mutes the start and stop sounds** and **hides the panel** of Windows voice typing. |
 | **DettaturaWinH.exe** (optional) | Simple launcher: returns focus to the window you were working in and opens voice typing (same as pressing Win + H). |
 
 ### How DettaturaAutomatica behaves
 - Taskbar button: blue microphone icon when idle, pink circle with animated waves while dictation is listening.
 - Start/stop sounds are silenced by muting only voice typing in the Windows volume mixer (other sounds are unchanged).
+- The voice typing panel is made invisible and click-through as soon as it appears: dictation keeps working, with no box on screen. To get it back (e.g. for its settings): untick *Nascondi riquadro di Windows* (Hide Windows panel) in the tray menu.
 - Triggers only on editable text fields (detected through UI Automation).
 - Does **not** trigger on password fields, read-only text, regular web pages, the taskbar or the desktop.
-- Does not trigger if voice typing is already listening, or if you click the same field again within 15 seconds.
-- Tray icon: **left click** = enable/disable, **right click** = "Start dictation now" / "Exit" (menu labels are in Italian).
+- Every click in a text field restarts dictation, unless it is already listening.
+- Tray icon: **left click** = enable/disable, **right click** = "Hide Windows panel" / "Start / stop dictation" / "Exit" (menu labels are in Italian).
+- Events and errors are written to `registro.txt` in the app folder.
 - Single instance only.
 
 ### Install (portable)
@@ -97,7 +100,6 @@ Voice typing always uses the Windows **default microphone**. When you plug in US
 ### Known limitations
 - Works with mouse clicks, not with the keyboard (Tab) or touch.
 - Some apps (e.g. Word) or unusual web editors may not be recognized as text fields.
-- If the dictation panel is open but no longer listening, clicking another field may close it instead of restarting it.
 
 ### Uninstall
 Right click the tray icon → *Esci* (Exit), then:
