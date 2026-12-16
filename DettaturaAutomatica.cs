@@ -21,8 +21,22 @@ static class Program {
     bool nuovo; var mtx = new Mutex(true, "DettaturaAutomatica_unica", out nuovo);
     if (!nuovo) return;
     Application.EnableVisualStyles();
+    Application.ThreadException += (s, e) => Registro.Scrivi("Errore: " + e.Exception);
+    AppDomain.CurrentDomain.UnhandledException += (s, e) => Registro.Scrivi("Errore fatale: " + e.ExceptionObject);
+    Registro.Scrivi("Avvio");
     Application.Run(new FinestraBarra());
+    Registro.Scrivi("Uscita");
     GC.KeepAlive(mtx);
+  }
+}
+
+static class Registro {
+  static readonly string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "registro.txt");
+  public static void Scrivi(string t) {
+    try {
+      if (File.Exists(file) && new FileInfo(file).Length > 200000) File.Delete(file);
+      File.AppendAllText(file, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + t + Environment.NewLine);
+    } catch { }
   }
 }
 
@@ -34,6 +48,7 @@ class FinestraBarra : Form {
   readonly ToolStripMenuItem voceAuto;
   readonly System.Windows.Forms.Timer timerAnim, timerStato, timerFocus;
   IntPtr ultimaFinestra = IntPtr.Zero, hIconCorrente = IntPtr.Zero;
+  bool esciRichiesto = false;
   bool inAscolto = false;
   float livello = 0, fase = 0;
   Native.IAudioMeterInformation meter;
@@ -59,7 +74,7 @@ class FinestraBarra : Form {
     menu.Items.Add(voceAuto);
     menu.Items.Add("Avvia / ferma dettatura", null, (s, e) => Commuta());
     menu.Items.Add(new ToolStripSeparator());
-    menu.Items.Add("Esci", null, (s, e) => Close());
+    menu.Items.Add("Esci", null, (s, e) => { esciRichiesto = true; Close(); });
     tray = new NotifyIcon { Icon = iconaBase, ContextMenuStrip = menu, Visible = true };
     tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) voceAuto.Checked = !voceAuto.Checked; };
     AggiornaTooltip();
@@ -156,6 +171,12 @@ class FinestraBarra : Form {
   }
 
   protected override void OnFormClosing(FormClosingEventArgs e) {
+    // "Chiudi finestra" dalla barra o Alt+F4 non chiudono l'app: si esce solo da "Esci"
+    if (!esciRichiesto && e.CloseReason == CloseReason.UserClosing) {
+      Registro.Scrivi("Chiusura ignorata (" + e.CloseReason + ")");
+      e.Cancel = true; WindowState = FormWindowState.Minimized; return;
+    }
+    Registro.Scrivi("Chiusura: " + e.CloseReason);
     tray.Visible = false;
     AutoClic.Ferma();
     base.OnFormClosing(e);
