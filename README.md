@@ -10,10 +10,12 @@ Due piccole app portatili per Windows 10/11 che rendono più comoda la **digitaz
 
 | App | Cosa fa |
 |---|---|
-| **DettaturaWinH.exe** | Da fissare sulla barra delle applicazioni. Al clic riporta il focus nella finestra su cui stavi lavorando e apre la digitazione vocale (come premere Win + H). |
-| **DettaturaAutomatica.exe** | Resta nell'area di notifica. Quando **clicchi con il mouse in un campo di testo**, avvia subito la dettatura, senza bisogno di premere il pulsante microfono di Windows. |
+| **DettaturaAutomatica.exe** (principale) | Pulsante **"Dettatura vocale" sulla barra delle applicazioni**, accanto alle altre app: clic = avvia/ferma la dettatura nel campo dove stavi scrivendo. **Mentre la dettatura ascolta, l'icona mostra onde animate che seguono la voce.** Avvia la dettatura anche da sola quando **clicchi con il mouse in un campo di testo**. **Silenzia i suoni di inizio e fine** della digitazione vocale. |
+| **DettaturaWinH.exe** (facoltativa) | Lanciatore semplice: riporta il focus nella finestra su cui stavi lavorando e apre la digitazione vocale (come premere Win + H). |
 
 ### Come si comporta DettaturaAutomatica
+- Pulsante sulla barra: icona microfono blu a riposo, cerchio rosa con onde animate mentre la dettatura ascolta.
+- I suoni di inizio/fine vengono disattivati mettendo in muto solo la digitazione vocale nel mixer volume di Windows (gli altri suoni non cambiano).
 - Scatta solo su campi di testo modificabili (riconosciuti tramite UI Automation).
 - **Non** scatta su campi password, testo di sola lettura, normali pagine web, barra delle applicazioni o desktop.
 - Non scatta se la dettatura sta già ascoltando, né se riclicchi nello stesso campo entro 15 secondi.
@@ -22,8 +24,8 @@ Due piccole app portatili per Windows 10/11 che rendono più comoda la **digitaz
 
 ### Installazione (portatile)
 1. Scarica gli `.exe` dalla pagina **Releases** (oppure compila, vedi sotto) e mettili in una cartella insieme a `microfono.ico`.
-2. Fissa `DettaturaWinH.exe` sulla barra: tasto destro → *Mostra altre opzioni* → *Aggiungi alla barra delle applicazioni*.
-3. Avvia `DettaturaAutomatica.exe`. Per farla partire all'accesso, crea un'attività pianificata:
+2. Avvia `DettaturaAutomatica.exe`: compare il pulsante "Dettatura vocale" sulla barra. Tasto destro sul pulsante → *Aggiungi alla barra delle applicazioni* per tenerlo fisso.
+3. Per farla partire all'accesso, crea un'attività pianificata:
    ```powershell
    $exe = "$PWD\DettaturaAutomatica.exe"
    Register-ScheduledTask -TaskName DettaturaAutomatica -Action (New-ScheduledTaskAction -Execute $exe) `
@@ -60,10 +62,12 @@ Two small portable apps for Windows 10/11 that make **Windows voice typing** (Wi
 
 | App | What it does |
 |---|---|
-| **DettaturaWinH.exe** | Pin it to the taskbar. On click it returns focus to the window you were working in and opens voice typing (same as pressing Win + H). |
-| **DettaturaAutomatica.exe** | Lives in the notification area. When you **click a text field with the mouse**, it starts dictation right away, with no need to press the Windows microphone button. |
+| **DettaturaAutomatica.exe** (main) | A **"Dettatura vocale" button on the taskbar**, next to your other apps: click = start/stop dictation in the field you were typing in. **While voice typing is listening, the icon shows animated waves that follow your voice.** It also starts dictation on its own when you **click a text field with the mouse**. It **mutes the start and stop sounds** of voice typing. |
+| **DettaturaWinH.exe** (optional) | Simple launcher: returns focus to the window you were working in and opens voice typing (same as pressing Win + H). |
 
 ### How DettaturaAutomatica behaves
+- Taskbar button: blue microphone icon when idle, pink circle with animated waves while dictation is listening.
+- Start/stop sounds are silenced by muting only voice typing in the Windows volume mixer (other sounds are unchanged).
 - Triggers only on editable text fields (detected through UI Automation).
 - Does **not** trigger on password fields, read-only text, regular web pages, the taskbar or the desktop.
 - Does not trigger if voice typing is already listening, or if you click the same field again within 15 seconds.
@@ -72,8 +76,8 @@ Two small portable apps for Windows 10/11 that make **Windows voice typing** (Wi
 
 ### Install (portable)
 1. Download the `.exe` files from **Releases** (or build them, see below) and put them in a folder together with `microfono.ico`.
-2. Pin `DettaturaWinH.exe` to the taskbar: right click → *Show more options* → *Pin to taskbar*.
-3. Run `DettaturaAutomatica.exe`. To start it at sign-in, create a scheduled task:
+2. Run `DettaturaAutomatica.exe`: the "Dettatura vocale" button appears on the taskbar. Right click the button → *Pin to taskbar* to keep it there.
+3. To start it at sign-in, create a scheduled task:
    ```powershell
    $exe = "$PWD\DettaturaAutomatica.exe"
    Register-ScheduledTask -TaskName DettaturaAutomatica -Action (New-ScheduledTaskAction -Execute $exe) `
