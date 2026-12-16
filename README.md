@@ -13,10 +13,10 @@ Piccola app portatile per Windows 10/11: quando **clicchi con il mouse in un cam
 - **Non** scatta su campi password, testo di sola lettura, normali pagine web, barra delle applicazioni o desktop.
 - Se la dettatura sta già ascoltando non fa nulla; se il riquadro era rimasto aperto ma inattivo, la riavvia.
 - **Mette in muto i suoni di inizio e fine** della digitazione vocale (solo quelli, nel mixer volume di Windows).
-- Icona nell'area di notifica: **clic sinistro** = attiva/disattiva. **Clic destro**:
+- Icona nell'area di notifica: un **clic** (sinistro o destro) apre il menu:
+  - *Dettatura automatica al clic*: accende/spegne la funzione.
   - *Avvia automaticamente all'accesso*: spunta per farla partire a ogni accesso a Windows, togli la spunta per non farla più partire.
-  - *Disattiva per sempre*: chiude l'app e la toglie dall'avvio automatico (chiede conferma).
-  - *Esci*: la chiude solo fino al prossimo accesso.
+  - *Esci*: chiude l'app.
 - Eventi ed errori in `registro.txt`, nella cartella dell'app.
 
 ### Installazione (portatile)
@@ -38,7 +38,7 @@ La digitazione vocale usa sempre il **microfono predefinito** di Windows. Se col
 - Alcune app (es. Word) o editor web particolari potrebbero non essere riconosciuti come campi di testo.
 
 ### Disinstallazione
-Tasto destro sull'icona → *Disattiva per sempre*, poi elimina la cartella.
+Clic sull'icona → togli la spunta a *Avvia automaticamente all'accesso* → *Esci*, poi elimina la cartella.
 Per riattivarla in futuro: avvia di nuovo `DettaturaAutomatica.exe` e spunta *Avvia automaticamente all'accesso*.
 
 ---
@@ -52,10 +52,10 @@ A small portable app for Windows 10/11: when you **click a text field with the m
 - Does **not** trigger on password fields, read-only text, regular web pages, the taskbar or the desktop.
 - Does nothing if voice typing is already listening; if the panel was left open but idle, it restarts dictation.
 - **Mutes the start and stop sounds** of voice typing (only those, in the Windows volume mixer).
-- Tray icon: **left click** = enable/disable. **Right click** (menu labels are in Italian):
+- Tray icon: a **click** (left or right) opens the menu (labels are in Italian):
+  - *Dettatura automatica al clic* (Auto dictation on click): turns the feature on/off.
   - *Avvia automaticamente all'accesso* (Start at sign-in): tick to start it at every Windows sign-in, untick to stop that.
-  - *Disattiva per sempre* (Disable for good): closes the app and removes it from startup (asks for confirmation).
-  - *Esci* (Exit): closes it only until the next sign-in.
+  - *Esci* (Exit): closes the app.
 - Events and errors go to `registro.txt` in the app folder.
 
 ### Install (portable)
@@ -77,5 +77,5 @@ Voice typing always uses the Windows **default microphone**. When you plug in US
 - Some apps (e.g. Word) or unusual web editors may not be recognized as text fields.
 
 ### Uninstall
-Right click the tray icon → *Disattiva per sempre* (Disable for good), then delete the folder.
+Click the tray icon → untick *Avvia automaticamente all'accesso* (Start at sign-in) → *Esci* (Exit), then delete the folder.
 To turn it back on later: run `DettaturaAutomatica.exe` again and tick *Avvia automaticamente all'accesso*.

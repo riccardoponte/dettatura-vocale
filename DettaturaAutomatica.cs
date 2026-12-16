@@ -4,8 +4,8 @@
 //  * Non scatta su password, testo di sola lettura, pagine web normali, barra delle applicazioni.
 //  * Se la dettatura sta già ascoltando non fa nulla; se il riquadro era rimasto aperto ma inattivo, la riavvia.
 //  * Mette in muto i suoni di inizio/fine della digitazione vocale (solo quelli, nel mixer volume).
-//  * Icona nell'area di notifica: clic = attiva/disattiva; tasto destro = avvio automatico all'accesso,
-//    "Disattiva per sempre" (non parte più all'accesso ed esce), Esci.
+//  * Icona nell'area di notifica: clic (sinistro o destro) = menu con dettatura automatica sì/no,
+//    avvio automatico all'accesso sì/no, Esci.
 //  * Eventi ed errori in registro.txt.
 using System;
 using System.Diagnostics;
@@ -60,13 +60,15 @@ class Servizio : ApplicationContext {
     menu.Items.Add(voceAvvio);
     menu.Opening += (s, e) => voceAvvio.Checked = AvvioAutomatico.Attivo();
     menu.Items.Add(new ToolStripSeparator());
-    menu.Items.Add("Disattiva per sempre", null, (s, e) => DisattivaPerSempre());
     menu.Items.Add("Esci", null, (s, e) => Esci());
     tray = new NotifyIcon {
       Icon = File.Exists(ico) ? new Icon(ico, 32, 32) : SystemIcons.Application,
       ContextMenuStrip = menu, Visible = true
     };
-    tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) voceAttiva.Checked = !voceAttiva.Checked; };
+    // anche il clic sinistro apre il menu (come il destro)
+    var mostraMenu = typeof(NotifyIcon).GetMethod("ShowContextMenu",
+      System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+    tray.MouseUp += (s, e) => { if (e.Button == MouseButtons.Left && mostraMenu != null) mostraMenu.Invoke(tray, null); };
     AggiornaTooltip();
 
     timerSuoni = new System.Windows.Forms.Timer { Interval = 1000 };
@@ -78,20 +80,6 @@ class Servizio : ApplicationContext {
 
   void AggiornaTooltip() {
     tray.Text = AutoClic.Attivo ? "Dettatura automatica al clic: ATTIVA" : "Dettatura automatica al clic: disattivata";
-  }
-
-  void DisattivaPerSempre() {
-    var r = MessageBox.Show(
-      "La dettatura automatica verrà chiusa e non partirà più all'accesso a Windows.\n\n" +
-      "Per riattivarla, avvia di nuovo DettaturaAutomatica.exe e spunta \"Avvia automaticamente all'accesso\" nel menu dell'icona.\n\nContinuare?",
-      "Disattiva dettatura automatica", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-    if (r != DialogResult.Yes) return;
-    if (AvvioAutomatico.Attivo() && !AvvioAutomatico.Imposta(false)) {
-      MessageBox.Show("Non sono riuscito a disattivare l'avvio automatico. Dettagli in registro.txt.", "Dettatura vocale");
-      return;
-    }
-    Registro.Scrivi("Disattivata per sempre");
-    Esci();
   }
 
   void Esci() {
